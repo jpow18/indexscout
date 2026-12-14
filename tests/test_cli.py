@@ -20,7 +20,7 @@ def run_cli(*argv):
 def test_doctor_passes_without_credentials(capsys):
     assert run_cli("doctor") == 0
     out = capsys.readouterr().out
-    assert "PASS  MCP initialization: 12 read-only tools" in out
+    assert "PASS  MCP initialization: 13 read-only tools" in out
     assert "WARN  authentication" in out and "FAIL" not in out
 
 
@@ -66,7 +66,7 @@ def test_stdio_server_smoke(tmp_path):
             return c.instructions, len(tools), json.loads(res.content[0].text)
 
     instructions, n, body = anyio.run(go)
-    assert instructions.startswith("IndexScout") and n == 12
+    assert instructions.startswith("IndexScout") and n == 13
     assert body["results"]["authentication"]["authenticated"] is False
 
 

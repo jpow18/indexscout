@@ -189,6 +189,7 @@ async def fetch(
     data_state: str = "final",
     row_limit: int = API_ROW_LIMIT,
     start_row: int = 0,
+    generative_ai: bool = False,
     aggregation_type: str = "auto",
 ) -> Fetch:
     body: dict[str, Any] = {
@@ -201,6 +202,8 @@ async def fetch(
         "startRow": start_row,
         "aggregationType": aggregation_type,
     }
+    if generative_ai:
+        body["scope"] = "generativeAi"
     if filters:
         body["dimensionFilterGroups"] = [{"groupType": "and", "filters": filters}]
     res = await get_client().query(prop, body)
@@ -213,7 +216,11 @@ async def fetch(
         "first_incomplete_date": (res.get("metadata") or {}).get("firstIncompleteDate"),
         "response_aggregation_type": res.get("responseAggregationType"),
     }
-    return Fetch(analysis.to_records(rows, dimensions), meta)
+    records = analysis.to_records(rows, dimensions)
+    if generative_ai:
+        for record in records:
+            record.pop("position", None)
+    return Fetch(records, meta)
 
 
 async def freshness(prop: str) -> dict[str, Any]:
@@ -655,6 +662,71 @@ async def gsc_search_analytics(
 
 
 # --- workflow tools -------------------------------------------------------------------------
+
+
+@tool
+async def gsc_ai_performance(
+    property: Property,
+    days: Days = 28,
+    start_date: StartDate = None,
+    end_date: EndDate = None,
+    limit: Limit = 20,
+) -> dict[str, Any]:
+    """Compare Google AI Overviews and AI Mode combined across equal final web periods.
+
+    Returns AI clicks, impressions, CTR, share of web clicks and top pages and countries.
+    No query, position, separate surface, or conversion attribution is available.
+    """
+    prop = v.require_property(property)
+    v.check_limit(limit, "limit", 50)
+    p = await resolve_periods(prop, days, start_date, end_date)
+    if p.base[0] < date(2026, 5, 18):
+        raise v.ValidationError(
+            "Both periods must start on or after 2026-05-18. Choose fewer days or later dates."
+        )
+
+    async def period(bounds: tuple[date, date]) -> dict[str, Any]:
+        web, ai, pages, countries = await gather(
+            fetch(prop, *bounds, []),
+            fetch(prop, *bounds, [], generative_ai=True),
+            fetch(prop, *bounds, ["page"], generative_ai=True, row_limit=limit),
+            fetch(prop, *bounds, ["country"], generative_ai=True, row_limit=limit),
+        )
+        total = ai.records[0] if ai.records else {}
+        clicks = total.get("clicks")
+        web_clicks = web.records[0]["clicks"] if web.records else None
+        return {
+            "clicks": clicks,
+            "impressions": total.get("impressions"),
+            "ctr": total.get("ctr"),
+            "web_clicks": web_clicks,
+            "share_of_web_clicks": clicks / web_clicks if clicks is not None and web_clicks else None,
+            "top_pages": pages.records,
+            "top_countries": countries.records,
+        }
+
+    current = await period(p.cur)
+    baseline = await period(p.base)
+    delta = {
+        k: current[k] - baseline[k] if current[k] is not None and baseline[k] is not None else None
+        for k in ("clicks", "impressions", "ctr", "share_of_web_clicks")
+    }
+    return envelope(
+        f"{prop} Google AI web {p.label()}: {current['clicks'] if current['clicks'] is not None else 'unknown'} clicks vs {baseline['clicks'] if baseline['clicks'] is not None else 'unknown'}.",
+        {"current": current, "baseline": baseline, "change": delta},
+        warnings=p.warnings,
+        limitations=[
+            "Missing rows are unknown. Top lists are independent and sorted by clicks. Google combines AI Overviews and AI Mode. Clicks do not identify buyers."
+        ],
+        provenance=p.provenance(
+            prop,
+            scope="generativeAi",
+            search_type="web",
+            limit=limit,
+            share_formula="AI clicks / total web clicks, null for missing or zero denominator",
+            change_formula="current minus baseline, shares and CTR in fractions",
+        ),
+    )
 
 
 @tool

@@ -96,3 +96,9 @@ average position 6.2 (2026-08-01..2026-08-28), CTR down 31% vs 2026-07-04..2026-
 Bad: "This page needs a better title."
 
 Always include: the periods, the metrics, what the data does not show, and the next validation step.
+
+### Google AI search
+Use `gsc_ai_performance` for combined AI Overviews and AI Mode. Report the property,
+dates, totals, and fraction of web clicks. AI clicks are included in web search.
+No query, position or sales breakdown is available. Both periods must start on or
+after 2026-05-18. Missing data is unknown.

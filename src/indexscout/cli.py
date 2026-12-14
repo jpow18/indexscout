@@ -19,6 +19,7 @@ EXPECTED_TOOLS = {
     "gsc_list_properties",
     "gsc_search_analytics",
     "gsc_site_snapshot",
+    "gsc_ai_performance",
     "gsc_diagnose_change",
     "gsc_find_opportunities",
     "gsc_page_analysis",
@@ -86,6 +87,10 @@ def cmd_properties(_: argparse.Namespace) -> int:
 
 
 def cmd_snapshot(args: argparse.Namespace) -> int:
+    if args.ai:
+        report = asyncio.run(server.gsc_ai_performance(args.property, days=args.days, limit=args.limit))
+        print(server.dumps(report) if args.json else report["summary"])
+        return 0
     res = asyncio.run(server.gsc_site_snapshot(args.property, days=args.days, limit=args.limit))
     if args.json:
         print(server.dumps(res))
@@ -295,6 +300,7 @@ def build_parser() -> argparse.ArgumentParser:
     snap.add_argument("--days", type=int, default=28)
     snap.add_argument("--limit", type=int, default=10)
     snap.add_argument("--json", action="store_true", help="Print the full MCP response.")
+    snap.add_argument("--ai", action="store_true", help="Compare Google AI features in web search.")
     snap.set_defaults(func=cmd_snapshot)
     return parser
 

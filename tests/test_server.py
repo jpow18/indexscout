@@ -60,7 +60,7 @@ def test_initialization_instructions_and_discovery():
     ):
         assert phrase in instructions
     names = {t.name for t in tools}
-    assert len(names) == 12 and names == set(server.TOOL_NAMES)
+    assert len(names) == 13 and names == set(server.TOOL_NAMES)
     for t in tools:
         assert t.annotations.read_only_hint and not t.annotations.destructive_hint
         assert len(t.description) > 80, t.name  # every tool carries workflow guidance
@@ -414,3 +414,38 @@ def test_sitemap_audit_explicit_url_and_empty(fake):
     fake.inspections.clear()
     empty = run(server.gsc_indexing_audit, PROP, source="sitemap")
     assert "No page URLs" in empty["summary"] and fake.inspections == []
+
+
+def test_google_ai_scope_and_share(fake, monkeypatch):
+    query = fake.query
+
+    async def subset(prop, body):
+        response = await query(prop, body)
+        if body.get("scope") == "generativeAi":
+            for row in response.get("rows", []):
+                row["clicks"] /= 2
+                row["ctr"] /= 2
+                row.pop("position", None)
+        return response
+
+    monkeypatch.setattr(fake, "query", subset)
+    report = run(server.gsc_ai_performance, PROP, limit=2)
+    result = report["results"]
+    assert result["current"]["share_of_web_clicks"] == 0.5
+    assert result["change"]["clicks"] < 0
+    assert len(result["current"]["top_pages"]) == 2
+    assert "position" not in result["baseline"]["top_countries"][0]
+    scoped = [b for b in fake.bodies if "scope" in b]
+    assert len(scoped) == 6
+    assert all(
+        b["scope"] == "generativeAi" and b["dataState"] == "final" and b["type"] == "web" for b in scoped
+    )
+    assert all(b["dimensions"] in ([], ["page"], ["country"]) for b in scoped)
+
+
+def test_google_ai_missing_rows(fake):
+    fake.rows = []
+    report = mcp_call("gsc_ai_performance", {"property": PROP}).structured_content
+    assert report["results"]["current"]["share_of_web_clicks"] is None
+    assert report["results"]["change"]["clicks"] is None
+    assert report["results"]["current"]["top_pages"] == []

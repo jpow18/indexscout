@@ -3,7 +3,7 @@
     "indexscout": {
       "command": "uvx",
       "args": [
-        "indexscout@0.2.0",
+        "indexscout@0.3.0",
         "serve"
       ]
     }

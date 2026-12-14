@@ -3,6 +3,10 @@
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-13
+
+- Add `gsc_ai_performance` and `snapshot --ai` for Google AI search comparisons.
+
 ## [0.2.0] - 2026-09-25
 
 ### Added

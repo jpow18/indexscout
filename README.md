@@ -104,7 +104,7 @@ uvx indexscout doctor
 uv tool install indexscout
 ```
 
-MCP configs below pin a version (`indexscout@0.2.0`) so an upgrade is always a deliberate change.
+MCP configs below pin a version (`indexscout@0.3.0`) so an upgrade is always a deliberate change.
 
 Development install:
 
@@ -187,7 +187,7 @@ codex plugin add indexscout@indexscout
 **MCP server only:**
 
 ```bash
-codex mcp add indexscout -- uvx indexscout@0.2.0 serve
+codex mcp add indexscout -- uvx indexscout@0.3.0 serve
 ```
 
 Copy [`skills/indexscout`](https://github.com/jpow18/indexscout/blob/main/skills/indexscout) to `~/.codex/skills/` if you want the skill without
@@ -205,7 +205,7 @@ claude plugin install indexscout@indexscout
 **Claude Code MCP only:**
 
 ```bash
-claude mcp add --scope user indexscout -- uvx indexscout@0.2.0 serve
+claude mcp add --scope user indexscout -- uvx indexscout@0.3.0 serve
 ```
 
 **Claude Desktop:** download `indexscout.mcpb` from the
@@ -222,7 +222,7 @@ Any stdio MCP client works ([`examples/mcp.json`](https://github.com/jpow18/inde
   "mcpServers": {
     "indexscout": {
       "command": "uvx",
-      "args": ["indexscout@0.2.0", "serve"]
+      "args": ["indexscout@0.3.0", "serve"]
     }
   }
 }
@@ -267,6 +267,7 @@ All tools are read-only and return the same envelope:
 | `gsc_capabilities` | What can IndexScout do here? | Auth status, scopes, allowlist, properties, workflows, limits, first call. No secrets. |
 | `gsc_list_properties` | Which properties exist? | Exact identifier, permission level, allowed by local policy. |
 | `gsc_search_analytics` | Give me the rows. | Explicit dates, 6 dimensions, 6 search types, all filter operators, `final`/`all`, `startRow` pagination, ≤ 1,000 rows per call. |
+| `gsc_ai_performance` | How often does Google link to us in AI results? | Combined AI Overviews and AI Mode clicks, impressions, CTR, share of web clicks, top pages and countries. |
 | `gsc_site_snapshot` | How is this property doing? | Equal-period totals and deltas, top gaining/losing pages and queries, devices, search types, data-quality warnings. |
 | `gsc_diagnose_change` | Why did clicks/impressions change? | Decomposes by page, query, query+page, device, country, search type. New and absent keys. Never claims cause. |
 | `gsc_find_opportunities` | What should I work on? | Positions 4–20, low CTR, near page one / top 3, impressions rising without clicks. Documented score. |
@@ -353,3 +354,13 @@ with it.
 ## License
 
 [MIT](https://github.com/jpow18/indexscout/blob/main/LICENSE) © 2026 James Pow
+
+### Google AI search reporting
+
+Run `indexscout snapshot sc-domain:example.com --ai --days 28 --json` to export two
+equal finalized periods. Both must start on or after May 18, 2026. The
+[Google API](https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms)
+combines AI Overviews and AI Mode. AI clicks are included in web totals. Divide AI clicks
+by all web clicks for the share. Missing data and shares without a denominator are null.
+Changes are absolute differences. CTR and shares are fractions. Each period lists its
+own top pages and countries by clicks (default CLI limit 10, maximum 50).
